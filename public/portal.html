@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Developer Portal</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --green:#22c55e; --red:#ef4444; --border:#334155; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    h1 { font-size:18px; margin:0; }
+    h2 { font-size:15px; margin:0 0 12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    main { padding:24px; max-width:900px; margin:0 auto; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    section.panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:24px; overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+    th { color:var(--muted); font-weight:600; }
+    code { background:var(--panel2); padding:2px 6px; border-radius:4px; font-size:12px; }
+    input, button { font:inherit; }
+    input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:8px 10px; border-radius:6px; width:100%; }
+    button { background:var(--accent); color:#06283d; border:none; padding:8px 16px; border-radius:6px; font-weight:600; cursor:pointer; }
+    button.ghost { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    button.danger { background:transparent; color:var(--red); border:1px solid var(--border); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap:16px; margin-bottom:24px; }
+    .n { font-size:26px; font-weight:700; } .l { color:var(--muted); font-size:13px; margin-top:4px; }
+    .muted { color:var(--muted); }
+    .pill { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:rgba(56,189,248,.15); color:var(--accent); }
+    #auth { max-width:400px; margin:60px auto; }
+    .field { margin-bottom:10px; }
+    .banner { background:rgba(34,197,94,.12); border:1px solid var(--green); color:#bbf7d0; padding:12px; border-radius:8px; margin-bottom:16px; word-break:break-all; }
+    .tabs { display:flex; gap:8px; margin-bottom:16px; }
+    .tabs button { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    .tabs button.active { background:var(--accent); color:#06283d; border-color:var(--accent); }
+    .err { color:var(--red); font-size:13px; min-height:18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>👩‍💻 Developer Portal</h1>
+    <div class="row" id="topbar" style="display:none">
+      <span class="muted" id="whoami"></span>
+      <button class="ghost" onclick="logout()">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="auth" class="panel">
+      <div class="tabs">
+        <button id="tabLogin" class="active" onclick="showTab('login')">Log in</button>
+        <button id="tabSignup" onclick="showTab('signup')">Sign up</button>
+      </div>
+      <div class="field"><input id="a_email" type="email" placeholder="Email" /></div>
+      <div class="field" id="nameField" style="display:none"><input id="a_name" placeholder="Name (optional)" /></div>
+      <div class="field"><input id="a_pass" type="password" placeholder="Password (min 8 chars)" /></div>
+      <button id="authBtn" onclick="submitAuth()" style="width:100%">Log in</button>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" id="forgotLink" onclick="forgotPassword();return false" class="muted" style="font-size:13px">Forgot password?</a></p>
+      <p class="err" id="authErr"></p>
+      <p id="authMsg" style="color:var(--green);font-size:13px;min-height:18px"></p>
+    </section>
+
+    <section id="resetPanel" class="panel" style="max-width:400px;margin:60px auto;display:none">
+      <h2>Set a new password</h2>
+      <div class="field"><input id="rp_pass" type="password" placeholder="New password (min 8 chars)" /></div>
+      <button onclick="submitReset()" style="width:100%">Reset password</button>
+      <p class="err" id="rpErr"></p>
+    </section>
+
+    <div id="app" style="display:none">
+      <div class="cards" id="cards"></div>
+
+      <section class="panel">
+        <h2>Your Plan</h2>
+        <div class="cards" id="plans"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Your APIs</h2>
+        <p class="muted" style="font-size:13px;margin-top:0">Register your own backend — requests to <code>/your-prefix</code> (with your key) are forwarded to it.</p>
+        <div class="row" style="margin-bottom:12px;flex-wrap:wrap">
+          <input id="rt_name" placeholder="Name (e.g. My API)" style="flex:1;min-width:140px" />
+          <input id="rt_prefix" placeholder="Path prefix (e.g. /myapi)" style="flex:1;min-width:140px" />
+          <input id="rt_upstream" placeholder="Your backend URL (https://...)" style="flex:2;min-width:200px" />
+          <button onclick="createRoute()">Add API</button>
+        </div>
+        <table><thead><tr><th>Name</th><th>Prefix</th><th>Your backend</th><th>Active</th><th></th></tr></thead>
+          <tbody id="routesBody"></tbody></table>
+      </section>
+
+      <section class="panel">
+        <h2>Your API Keys</h2>
+        <div id="secretBanner"></div>
+        <div class="row" style="margin-bottom:12px">
+          <input id="k_name" placeholder="Key name (e.g. My app)" style="flex:1;min-width:180px" />
+          <button onclick="createKey()">Create key</button>
+        </div>
+        <table><thead><tr><th>Name</th><th>Key</th><th>Rate/min</th><th>Last used</th><th>Created</th><th></th></tr></thead>
+          <tbody id="keysBody"></tbody></table>
+      </section>
+
+      <section class="panel">
+        <h2>How to use your key</h2>
+        <p class="muted" style="font-size:13px">Send your key with each request as an <code>x-api-key</code> header:</p>
+        <code id="usageExample">curl -H "x-api-key: YOUR_KEY" https://your-gateway/your-route</code>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const TOKEN_KEY = 'gw_dev_token';
+    let token = localStorage.getItem(TOKEN_KEY) || '';
+    let mode = 'login';
+    let billingEnabled = false;
+
+    async function api(path, opts = {}) {
+      const res = await fetch('/developer' + path, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(opts.headers || {}) },
+      });
+      if (res.status === 401 && token) { logout(); throw new Error('Session expired'); }
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error([].concat(b.message || 'Error').join(', ')); }
+      return res.status === 204 ? null : res.json();
+    }
+    function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+    function fmt(d){return d?new Date(d).toLocaleString():'—';}
+    function v(id){return document.getElementById(id).value.trim();}
+
+    function showTab(m) {
+      mode = m;
+      document.getElementById('tabLogin').classList.toggle('active', m==='login');
+      document.getElementById('tabSignup').classList.toggle('active', m==='signup');
+      document.getElementById('nameField').style.display = m==='signup' ? '' : 'none';
+      document.getElementById('authBtn').textContent = m==='signup' ? 'Create account' : 'Log in';
+      document.getElementById('forgotLink').style.display = m==='login' ? '' : 'none';
+      document.getElementById('authErr').textContent = '';
+    }
+
+    async function forgotPassword() {
+      const email = v('a_email');
+      if (!email) { document.getElementById('authErr').textContent = 'Enter your email first.'; return; }
+      try {
+        await api('/password/forgot', { method:'POST', body: JSON.stringify({ email }) });
+        document.getElementById('authErr').textContent = '';
+        document.getElementById('authMsg').textContent = 'If that email exists, a reset link has been sent.';
+      } catch(e){ document.getElementById('authErr').textContent = e.message; }
+    }
+
+    async function submitReset() {
+      const pass = v('rp_pass');
+      const token = new URLSearchParams(location.search).get('reset');
+      try {
+        await api('/password/reset', { method:'POST', body: JSON.stringify({ token, password: pass }) });
+        location.href = '/portal'; // back to login
+      } catch(e){ document.getElementById('rpErr').textContent = e.message; }
+    }
+
+    async function handleEmailLinks() {
+      const q = new URLSearchParams(location.search);
+      if (q.get('reset')) {
+        document.getElementById('auth').style.display = 'none';
+        document.getElementById('resetPanel').style.display = '';
+        return true;
+      }
+      if (q.get('verify')) {
+        try {
+          await api('/email/verify', { method:'POST', body: JSON.stringify({ token: q.get('verify') }) });
+          document.getElementById('authMsg').textContent = '✓ Email verified! You can log in now.';
+        } catch(e){ document.getElementById('authErr').textContent = e.message; }
+      }
+      return false;
+    }
+
+    async function submitAuth() {
+      const body = { email: v('a_email'), password: v('a_pass') };
+      if (mode==='signup' && v('a_name')) body.name = v('a_name');
+      try {
+        const res = await api('/' + mode, { method:'POST', body: JSON.stringify(body) });
+        token = res.token; localStorage.setItem(TOKEN_KEY, token);
+        showApp();
+      } catch(e) { document.getElementById('authErr').textContent = e.message; }
+    }
+    function logout(){ localStorage.removeItem(TOKEN_KEY); token=''; document.getElementById('app').style.display='none'; document.getElementById('auth').style.display=''; document.getElementById('topbar').style.display='none'; }
+
+    async function showApp() {
+      document.getElementById('auth').style.display='none';
+      document.getElementById('app').style.display='';
+      document.getElementById('topbar').style.display='';
+      try { billingEnabled = (await api('/billing/config')).enabled; } catch {}
+      await Promise.all([loadMe(), loadKeys(), loadPlans(), loadRoutes()]);
+      handleBillingReturn();
+    }
+
+    function handleBillingReturn() {
+      const q = new URLSearchParams(location.search).get('billing');
+      if (q === 'success') alert('✓ Payment received — your plan upgrades within a moment.');
+      if (q === 'cancelled') alert('Checkout cancelled — your plan is unchanged.');
+      if (q) history.replaceState({}, '', '/portal');
+    }
+
+    async function loadRoutes() {
+      const rows = await api('/routes');
+      document.getElementById('routesBody').innerHTML = rows.map(r => `
+        <tr>
+          <td>${esc(r.name)}</td>
+          <td><code>${esc(r.pathPrefix)}</code></td>
+          <td class="muted">${esc(r.upstreamUrl)}</td>
+          <td><span class="pill">${r.active ? 'on' : 'off'}</span></td>
+          <td><button class="danger" onclick="deleteRoute('${r.id}')">Delete</button></td>
+        </tr>`).join('') || '<tr><td colspan="5" class="muted">No APIs yet — register your backend above.</td></tr>';
+    }
+
+    async function createRoute() {
+      const body = { name: v('rt_name'), pathPrefix: v('rt_prefix'), upstreamUrl: v('rt_upstream') };
+      if (!body.name || !body.pathPrefix || !body.upstreamUrl) { alert('Fill in name, prefix and backend URL.'); return; }
+      try { await api('/routes', { method:'POST', body: JSON.stringify(body) });
+        ['rt_name','rt_prefix','rt_upstream'].forEach(id => document.getElementById(id).value = '');
+        loadRoutes();
+      } catch(e){ alert(e.message); }
+    }
+    async function deleteRoute(id){ if(!confirm('Delete this API?'))return; await api('/routes/'+id,{method:'DELETE'}); loadRoutes(); }
+
+    function money(p){ return p===0 ? 'Free' : '₹' + (p/100).toLocaleString() + '/mo'; }
+
+    async function loadPlans() {
+      const plans = await api('/plans');
+      document.getElementById('plans').innerHTML = plans.map(p => `
+        <div class="card" style="${p.current?'border-color:var(--accent)':''}">
+          <div class="n" style="font-size:18px">${esc(p.label)} ${p.current?'<span class="pill">current</span>':''}</div>
+          <div class="l">${money(p.pricePerMonth)}</div>
+          <div class="l">${p.rateLimitPerMinute}/min · ${p.monthlyQuota.toLocaleString()}/mo</div>
+          ${p.current
+            ? (billingEnabled && p.pricePerMonth > 0 ? `<button class="ghost" style="margin-top:10px;width:100%" onclick="manageBilling()">Manage billing</button>` : '')
+            : `<button style="margin-top:10px;width:100%" onclick="changePlan('${p.name}', ${p.pricePerMonth})">Switch to ${esc(p.label)}</button>`}
+        </div>`).join('');
+    }
+
+    async function changePlan(tier, price) {
+      try {
+        // Paid upgrade with billing live → Stripe Checkout.
+        if (billingEnabled && price > 0) {
+          const { url } = await api('/billing/checkout', { method:'POST' });
+          location.href = url;
+          return;
+        }
+        if (!confirm('Switch to the ' + tier + ' plan? This updates your rate limit on all keys.')) return;
+        await api('/subscription', { method:'POST', body: JSON.stringify({ tier }) });
+        await Promise.all([loadMe(), loadKeys(), loadPlans()]);
+      } catch(e){ alert(e.message); }
+    }
+
+    async function manageBilling() {
+      try { const { url } = await api('/billing/portal', { method:'POST' }); location.href = url; }
+      catch(e){ alert(e.message); }
+    }
+
+    async function loadMe() {
+      const me = await api('/me');
+      const u = await api('/usage');
+      document.getElementById('whoami').textContent = me.email + ' · ' + me.tier + ' tier';
+      document.getElementById('usageExample').textContent =
+        `curl -H "x-api-key: YOUR_KEY" ${location.origin}/your-route`;
+      const cards = [
+        ['Tier', me.tier],
+        ['Rate limit', me.rateLimitPerMinute + '/min'],
+        ['Requests (total)', u.totalRequests],
+        ['Requests (24h)', u.requests24h],
+      ];
+      document.getElementById('cards').innerHTML = cards.map(([l,n])=>`<div class="card"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join('');
+    }
+
+    async function loadKeys() {
+      const keys = await api('/keys');
+      document.getElementById('keysBody').innerHTML = keys.map(k=>`
+        <tr>
+          <td>${esc(k.name)}</td>
+          <td><code>${esc(k.keyPrefix)}…</code></td>
+          <td>${k.rateLimitPerMinute}</td>
+          <td class="muted">${fmt(k.lastUsedAt)}</td>
+          <td class="muted">${fmt(k.createdAt)}</td>
+          <td><button class="danger" onclick="revokeKey('${k.id}')">Revoke</button></td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">No keys yet — create one above.</td></tr>';
+    }
+
+    async function createKey() {
+      const name = v('k_name'); if (!name) return;
+      try {
+        const k = await api('/keys', { method:'POST', body: JSON.stringify({ name }) });
+        document.getElementById('secretBanner').innerHTML =
+          `<div class="banner">🔑 Your new key — copy it now, it won't be shown again:<br><code>${esc(k.secret)}</code></div>`;
+        document.getElementById('k_name').value='';
+        loadKeys(); loadMe();
+      } catch(e){ alert(e.message); }
+    }
+    async function revokeKey(id){ if(!confirm('Revoke this key? Apps using it will stop working.'))return; await api('/keys/'+id,{method:'DELETE'}); loadKeys(); loadMe(); }
+
+    (async () => {
+      if (await handleEmailLinks()) return; // showing reset form
+      if (token) { api('/me').then(showApp).catch(logout); }
+    })();
+  </script>
+</body>
+</html>
