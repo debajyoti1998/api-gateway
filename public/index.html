@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>API Gateway — Admin</title>
+  <style>
+    :root { --bg:#0f172a; --panel:#1e293b; --panel2:#273449; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --green:#22c55e; --red:#ef4444; --border:#334155; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+    header { padding:16px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+    h1 { font-size:18px; margin:0; }
+    h2 { font-size:15px; margin:0 0 12px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    main { padding:24px; max-width:1100px; margin:0 auto; }
+    .grid { display:grid; gap:16px; }
+    .cards { grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); margin-bottom:24px; }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    .card .n { font-size:26px; font-weight:700; }
+    .card .l { color:var(--muted); font-size:13px; margin-top:4px; }
+    section.panel { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:24px; overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+    th { color:var(--muted); font-weight:600; }
+    code { background:var(--panel2); padding:2px 6px; border-radius:4px; font-size:12px; }
+    input, button { font:inherit; }
+    input { background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:7px 9px; border-radius:6px; }
+    input[type=checkbox] { width:auto; }
+    button { background:var(--accent); color:#06283d; border:none; padding:7px 14px; border-radius:6px; font-weight:600; cursor:pointer; }
+    button.ghost { background:transparent; color:var(--muted); border:1px solid var(--border); }
+    button.danger { background:transparent; color:var(--red); border:1px solid var(--border); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .form-grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap:8px; margin-bottom:12px; }
+    .pill { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+    .pill.on { background:rgba(34,197,94,.15); color:var(--green); }
+    .pill.off { background:rgba(239,68,68,.15); color:var(--red); }
+    .muted { color:var(--muted); }
+    .hidden { display:none; }
+    #login { max-width:420px; margin:80px auto; }
+    .banner { background:rgba(34,197,94,.12); border:1px solid var(--green); color:#bbf7d0; padding:12px; border-radius:8px; margin-bottom:16px; word-break:break-all; }
+    label.inline { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⛩️ API Gateway — Admin</h1>
+    <div class="row" id="topbar" style="display:none">
+      <span class="muted" id="whoami"></span>
+      <button class="ghost" onclick="refreshAll()">Refresh</button>
+      <button class="ghost" onclick="logout()">Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="login" class="panel">
+      <h2>Sign in</h2>
+      <p class="muted">Enter the admin token (the <code>ADMIN_TOKEN</code> from your environment).</p>
+      <div class="row">
+        <input id="token" type="password" placeholder="admin token" style="flex:1" />
+        <button onclick="login()">Enter</button>
+      </div>
+      <p class="muted" id="loginError" style="color:var(--red)"></p>
+    </section>
+
+    <div id="app" style="display:none">
+      <div class="grid cards" id="cards"></div>
+
+      <section class="panel">
+        <h2>Routes</h2>
+        <div class="form-grid">
+          <input id="r_name" placeholder="Name (e.g. Weather API)" />
+          <input id="r_prefix" placeholder="Path prefix (e.g. /weather)" />
+          <input id="r_upstream" placeholder="Upstream URL (https://...)" />
+          <input id="r_limit" type="number" placeholder="Rate/min (optional)" />
+        </div>
+        <div class="form-grid" style="margin-bottom:8px">
+          <input id="r_inj_hname" placeholder="Inject header name (e.g. Authorization)" />
+          <input id="r_inj_hval" placeholder="Header value (e.g. Bearer sk-...)" />
+          <input id="r_inj_qname" placeholder="Inject query name (e.g. appid)" />
+          <input id="r_inj_qval" placeholder="Query value (e.g. your-upstream-key)" />
+        </div>
+        <p class="muted" style="margin:0 0 12px;font-size:12px">🔒 Injected credentials are encrypted and sent to the upstream only — consumers never see them.</p>
+        <div class="row" style="margin-bottom:12px">
+          <label class="inline"><input type="checkbox" id="r_strip" checked /> Strip prefix</label>
+          <label class="inline"><input type="checkbox" id="r_public" /> Public (no key)</label>
+          <button onclick="createRoute()">Add route</button>
+        </div>
+        <table><thead><tr><th>Name</th><th>Prefix</th><th>Upstream</th><th>Owner</th><th>Creds</th><th>Public</th><th>Strip</th><th>Rate</th><th>Active</th><th></th></tr></thead>
+          <tbody id="routesBody"></tbody></table>
+      </section>
+
+      <section class="panel">
+        <h2>API Keys</h2>
+        <div id="secretBanner"></div>
+        <div class="form-grid">
+          <input id="k_name" placeholder="Name (e.g. Acme Corp)" />
+          <input id="k_limit" type="number" placeholder="Rate/min (optional)" />
+        </div>
+        <div class="row" style="margin-bottom:12px">
+          <button onclick="createKey()">Create key</button>
+        </div>
+        <table><thead><tr><th>Name</th><th>Prefix</th><th>Rate/min</th><th>Active</th><th>Last used</th><th>Created</th><th></th></tr></thead>
+          <tbody id="keysBody"></tbody></table>
+      </section>
+
+      <section class="panel">
+        <h2>Developers (signed up via portal)</h2>
+        <table><thead><tr><th>Email</th><th>Name</th><th>Tier</th><th>Verified</th><th>Keys</th><th>Status</th><th>Joined</th><th></th></tr></thead>
+          <tbody id="devsBody"></tbody></table>
+      </section>
+
+      <section class="panel">
+        <h2>Recent requests</h2>
+        <table><thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>ms</th><th>IP</th></tr></thead>
+          <tbody id="logsBody"></tbody></table>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const TOKEN_KEY = 'gw_admin_token';
+    let token = localStorage.getItem(TOKEN_KEY) || '';
+
+    async function api(path, opts = {}) {
+      const res = await fetch('/admin' + path, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': token, ...(opts.headers || {}) },
+      });
+      if (res.status === 401) { logout(); throw new Error('Unauthorized'); }
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.message || ('HTTP ' + res.status));
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+    function pill(on) { return `<span class="pill ${on ? 'on' : 'off'}">${on ? 'yes' : 'no'}</span>`; }
+    function fmt(d) { return d ? new Date(d).toLocaleString() : '—'; }
+
+    async function login() {
+      token = document.getElementById('token').value.trim();
+      if (!token) return;
+      try {
+        await api('/stats');
+        localStorage.setItem(TOKEN_KEY, token);
+        showApp();
+      } catch (e) {
+        document.getElementById('loginError').textContent = 'Invalid token.';
+      }
+    }
+    function logout() {
+      localStorage.removeItem(TOKEN_KEY); token = '';
+      document.getElementById('login').style.display = '';
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('topbar').style.display = 'none';
+    }
+    function showApp() {
+      document.getElementById('login').style.display = 'none';
+      document.getElementById('app').style.display = '';
+      document.getElementById('topbar').style.display = '';
+      refreshAll();
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadStats(), loadRoutes(), loadKeys(), loadDevelopers(), loadLogs()]);
+    }
+
+    async function loadDevelopers() {
+      const rows = await api('/developers');
+      document.getElementById('devsBody').innerHTML = rows.map(d => `
+        <tr>
+          <td>${esc(d.email)}</td>
+          <td>${esc(d.name || '—')}</td>
+          <td><span class="pill">${esc(d.tier)}</span></td>
+          <td>${pill(d.emailVerified)}</td>
+          <td>${d.keyCount}</td>
+          <td>${pill(d.active)}</td>
+          <td class="muted">${fmt(d.createdAt)}</td>
+          <td><button class="${d.active ? 'danger' : 'ghost'}" onclick="toggleDev('${d.id}', ${!d.active})">${d.active ? 'Disable' : 'Enable'}</button></td>
+        </tr>`).join('') || '<tr><td colspan="8" class="muted">No developers have signed up yet.</td></tr>';
+    }
+
+    async function toggleDev(id, active) {
+      if (!confirm((active ? 'Enable' : 'Disable') + ' this developer?')) return;
+      await api('/developers/' + id, { method: 'PATCH', body: JSON.stringify({ active }) });
+      loadDevelopers();
+    }
+
+    async function loadStats() {
+      const s = await api('/stats');
+      const cards = [
+        ['Requests (total)', s.totalRequests],
+        ['Requests (24h)', s.requests24h],
+        ['Routes', s.totalRoutes],
+        ['Developers', s.totalDevelopers ?? 0],
+        ['API keys', s.totalKeys],
+        ['4xx/5xx (24h)', (s.byStatusClass['4xx'] || 0) + (s.byStatusClass['5xx'] || 0)],
+      ];
+      document.getElementById('cards').innerHTML = cards.map(
+        ([l, n]) => `<div class="card"><div class="n">${n}</div><div class="l">${l}</div></div>`
+      ).join('');
+    }
+
+    async function loadRoutes() {
+      const rows = await api('/routes');
+      document.getElementById('routesBody').innerHTML = rows.map(r => {
+        const names = r.inject ? [...(r.inject.headers||[]), ...(r.inject.query||[])] : [];
+        const creds = r.hasInjectedCredentials
+          ? `<span title="${esc(names.join(', '))}">🔒 ${names.length}</span>` : '—';
+        const owner = r.ownerEmail
+          ? `<span class="muted" title="${esc(r.ownerEmail)}">👤 ${esc(r.ownerEmail)}</span>`
+          : '<span class="pill">platform</span>';
+        return `
+        <tr>
+          <td>${esc(r.name)}</td>
+          <td><code>${esc(r.pathPrefix)}</code></td>
+          <td class="muted">${esc(r.upstreamUrl)}</td>
+          <td>${owner}</td>
+          <td>${creds}</td>
+          <td>${pill(r.isPublic)}</td>
+          <td>${pill(r.stripPrefix)}</td>
+          <td>${r.rateLimitPerMinute ?? '—'}</td>
+          <td>${pill(r.active)}</td>
+          <td><button class="danger" onclick="delRoute('${r.id}')">Delete</button></td>
+        </tr>`; }).join('') || '<tr><td colspan="10" class="muted">No routes yet.</td></tr>';
+    }
+
+    async function createRoute() {
+      const body = {
+        name: v('r_name'), pathPrefix: v('r_prefix'), upstreamUrl: v('r_upstream'),
+        stripPrefix: document.getElementById('r_strip').checked,
+        isPublic: document.getElementById('r_public').checked,
+      };
+      const lim = v('r_limit'); if (lim) body.rateLimitPerMinute = parseInt(lim, 10);
+
+      // Optional injected upstream credentials (encrypted server-side).
+      const inject = {};
+      const hName = v('r_inj_hname'), hVal = v('r_inj_hval');
+      const qName = v('r_inj_qname'), qVal = v('r_inj_qval');
+      if (hName && hVal) inject.headers = { [hName]: hVal };
+      if (qName && qVal) inject.query = { [qName]: qVal };
+      if (inject.headers || inject.query) body.inject = inject;
+
+      try { await api('/routes', { method: 'POST', body: JSON.stringify(body) });
+        ['r_name','r_prefix','r_upstream','r_limit','r_inj_hname','r_inj_hval','r_inj_qname','r_inj_qval']
+          .forEach(id => document.getElementById(id).value = '');
+        loadRoutes(); loadStats();
+      } catch (e) { alert(e.message); }
+    }
+    async function delRoute(id) { if (!confirm('Delete this route?')) return; await api('/routes/' + id, { method: 'DELETE' }); loadRoutes(); loadStats(); }
+
+    async function loadKeys() {
+      const rows = await api('/keys');
+      document.getElementById('keysBody').innerHTML = rows.map(k => `
+        <tr>
+          <td>${esc(k.name)}</td>
+          <td><code>${esc(k.keyPrefix)}…</code></td>
+          <td>${k.rateLimitPerMinute}</td>
+          <td>${pill(k.active)}</td>
+          <td class="muted">${fmt(k.lastUsedAt)}</td>
+          <td class="muted">${fmt(k.createdAt)}</td>
+          <td><button class="danger" onclick="delKey('${k.id}')">Revoke</button></td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">No keys yet.</td></tr>';
+    }
+
+    async function createKey() {
+      const body = { name: v('k_name') };
+      const lim = v('k_limit'); if (lim) body.rateLimitPerMinute = parseInt(lim, 10);
+      try {
+        const k = await api('/keys', { method: 'POST', body: JSON.stringify(body) });
+        document.getElementById('secretBanner').innerHTML =
+          `<div class="banner">🔑 New key for <b>${esc(k.name)}</b> — copy it now, it won't be shown again:<br><code>${esc(k.secret)}</code></div>`;
+        document.getElementById('k_name').value = ''; document.getElementById('k_limit').value = '';
+        loadKeys(); loadStats();
+      } catch (e) { alert(e.message); }
+    }
+    async function delKey(id) { if (!confirm('Revoke this key?')) return; await api('/keys/' + id, { method: 'DELETE' }); loadKeys(); loadStats(); }
+
+    async function loadLogs() {
+      const rows = await api('/stats/logs?limit=50');
+      const color = s => s >= 500 ? 'var(--red)' : s >= 400 ? '#f59e0b' : 'var(--green)';
+      document.getElementById('logsBody').innerHTML = rows.map(l => `
+        <tr>
+          <td class="muted">${fmt(l.createdAt)}</td>
+          <td>${esc(l.method)}</td>
+          <td><code>${esc(l.path)}</code></td>
+          <td style="color:${color(l.statusCode)}">${l.statusCode}</td>
+          <td>${l.durationMs}</td>
+          <td class="muted">${esc(l.ip || '')}</td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">No requests yet.</td></tr>';
+    }
+
+    function v(id) { return document.getElementById(id).value.trim(); }
+
+    // Auto-login if a token is already stored.
+    if (token) { api('/stats').then(showApp).catch(logout); }
+  </script>
+</body>
+</html>
